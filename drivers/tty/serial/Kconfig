@@ -205,6 +205,18 @@ config SERIAL_CLPS711X
 	select SERIAL_MCTRL_GPIO if GPIOLIB
 	help
 	  This enables the driver for the on-chip UARTs of the Cirrus
+config SERIAL_SUN3X_SCC
+	bool "Sun 3/80 (sun3x) Z8530 serial console support"
+	depends on SUN3X
+	select SERIAL_CORE
+	select SERIAL_CORE_CONSOLE
+	default y
+	help
+	  This driver supports the Zilog Z8530 (zs) serial console on the
+	  Sun 3/80 (sun3x).  It drives channel A of the console zs directly
+	  and provides an interactive console=ttyS0, replacing the earlier
+	  hvc_sun3 console that tunnelled through the boot PROM.
+
 	  Logic EP711x/EP721x/EP731x processors.
 
 config SERIAL_CLPS711X_CONSOLE
