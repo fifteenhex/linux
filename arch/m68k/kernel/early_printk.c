@@ -15,6 +15,7 @@
 
 #include "../mvme147/mvme147.h"
 #include "../mvme16x/mvme16x.h"
+#include "../sun3x/sun3x.h"
 
 asmlinkage void __init debug_cons_nputs(struct console *c, const char *s, unsigned int n);
 
@@ -33,6 +34,8 @@ static int __init setup_early_printk(char *buf)
 		early_console_instance.write = mvme147_scc_write;
 	else if (MACH_IS_MVME16x)
 		early_console_instance.write = mvme16x_cons_write;
+	else if (MACH_IS_SUN3X)
+		early_console_instance.write = sun3x_scc_write;
 	else
 		early_console_instance.write = debug_cons_nputs;
 	early_console = &early_console_instance;
