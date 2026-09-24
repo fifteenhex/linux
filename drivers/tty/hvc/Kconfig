@@ -106,6 +106,16 @@ config HVC_DCC_SERIALIZE_SMP
 	  CPU hotplug to work. For example, during early chipset bringups without
 	  debug serial console support. If unsure, say N.
 
+config HVC_SUN3
+	bool "Sun-3/3x PROM console support"
+	depends on SUN3 || SUN3X
+	select HVC_DRIVER
+	default y
+	help
+	  This enables a polled console and interactive tty (/dev/hvc0)
+	  built on the resident Sun-3 boot PROM's character I/O routines.
+	  It is the standard serial console for the Sun-3 under QEMU.
+
 config HVC_RISCV_SBI
 	bool "RISC-V SBI console support"
 	depends on RISCV_SBI && NONPORTABLE
