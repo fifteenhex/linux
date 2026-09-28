@@ -318,18 +318,29 @@ static int __init lance_probe( struct net_device *dev)
 	ioaddr = SUN3X_LANCE;
 #endif
 
-	/* test to see if there's really a lance here */
-	/* (CSRO_INIT shouldn't be readable) */
+	/*
+	 * Test to see if there's really a lance here: STOP the chip and
+	 * check that STOP reads back with INIT and STRT clear.
+	 *
+	 * The old test wrote INIT|STOP and insisted on reading back exactly
+	 * STOP.  A chip the PROM left running (it initialises the LANCE and
+	 * keeps it running during a network boot attempt, which is where a
+	 * kernel injected from the monitor comes from) can answer with TXON
+	 * or IDON still set, and writing INIT at probe time makes the chip
+	 * re-read whatever init block CSR1/CSR2 still point at.  Both make
+	 * the strict comparison fail although the LANCE is there.
+	 */
 
 	ioaddr_probe = (volatile unsigned short *)ioaddr;
-	tmp1 = ioaddr_probe[0];
 	tmp2 = ioaddr_probe[1];
 
 	ioaddr_probe[1] = CSR0;
-	ioaddr_probe[0] = CSR0_INIT | CSR0_STOP;
+	ioaddr_probe[0] = CSR0_STOP;
 
-	if(ioaddr_probe[0] != CSR0_STOP) {
-		ioaddr_probe[0] = tmp1;
+	tmp1 = ioaddr_probe[0];
+	if ((tmp1 & (CSR0_STOP | CSR0_INIT | CSR0_STRT)) != CSR0_STOP) {
+		pr_info("sun3lance: no LANCE found at %#lx (csr0 %#06x)\n",
+			ioaddr, tmp1);
 		ioaddr_probe[1] = tmp2;
 
 #ifdef CONFIG_SUN3
