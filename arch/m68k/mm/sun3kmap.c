@@ -135,12 +135,12 @@ int sun3_map_test(unsigned long addr, char *val)
 	__asm__ __volatile__
 		(".globl _sun3_map_test_start\n"
 		 "_sun3_map_test_start:\n"
-		 "1: moveb (%2), (%0)\n"
-		 "   moveq #1, %1\n"
+		 "1: moveb (%1), (%2)\n"
+		 "   moveq #1, %0\n"
 		 "2:\n"
 		 ".section .fixup,\"ax\"\n"
 		 ".even\n"
-		 "3: moveq #0, %1\n"
+		 "3: moveq #0, %0\n"
 		 "   jmp 2b\n"
 		 ".previous\n"
 		 ".section __ex_table,\"a\"\n"
@@ -149,8 +149,9 @@ int sun3_map_test(unsigned long addr, char *val)
 		 ".previous\n"
 		 ".globl _sun3_map_test_end\n"
 		 "_sun3_map_test_end:\n"
-		 : "=a"(val), "=r"(ret)
-		 : "a"(addr));
+		 : "=r"(ret)
+		 : "a"(addr), "a"(val)
+		 : "memory");
 
 	return ret;
 }
