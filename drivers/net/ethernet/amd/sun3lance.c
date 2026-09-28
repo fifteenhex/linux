@@ -249,6 +249,7 @@ static void set_multicast_list( struct net_device *dev );
 static struct net_device * __init sun3lance_probe(void)
 {
 	struct net_device *dev;
+	struct lance_private *lp;
 	static int found;
 	int err = -ENODEV;
 
@@ -281,6 +282,11 @@ static struct net_device * __init sun3lance_probe(void)
 	if (err)
 		goto out1;
 	found = 1;
+
+	lp = netdev_priv(dev);
+	netdev_info(dev, "SUN3 Lance at io %#lx, mem %#lx, irq %d, hwaddr %pM\n",
+		    dev->base_addr, (unsigned long)lp->mem, dev->irq,
+		    dev->dev_addr);
 	return dev;
 
 out1:
@@ -377,12 +383,6 @@ static int __init lance_probe( struct net_device *dev)
 	dev->irq = (unsigned short)LANCE_IRQ;
 
 
-	printk("%s: SUN3 Lance at io %#lx, mem %#lx, irq %d, hwaddr ",
-		   dev->name,
-		   (unsigned long)ioaddr,
-		   (unsigned long)MEM,
-		   dev->irq);
-
 	/* copy in the ethernet address from the prom */
 	eth_hw_addr_set(dev, idprom->id_ethaddr);
 
@@ -393,8 +393,6 @@ static int __init lance_probe( struct net_device *dev)
 	MEM->init.hwaddr[3] = dev->dev_addr[2];
 	MEM->init.hwaddr[4] = dev->dev_addr[5];
 	MEM->init.hwaddr[5] = dev->dev_addr[4];
-
-	printk("%pM\n", dev->dev_addr);
 
 	MEM->init.mode = 0x0000;
 	MEM->init.filter[0] = 0x00000000;
