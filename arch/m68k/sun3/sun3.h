@@ -20,4 +20,5 @@ void sun3_leds(unsigned char byte);
 /* mmu_emu.c */
 void mmu_emu_init(unsigned long bootmem_end);
 int mmu_emu_handle_fault(unsigned long vaddr, int read_flag, int kernel_fault);
+void mmu_emu_map_pmeg(int context, int vaddr);
 void print_pte_vaddr(unsigned long vaddr);

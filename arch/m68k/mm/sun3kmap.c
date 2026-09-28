@@ -22,8 +22,6 @@
 
 #undef SUN3_KMAP_DEBUG
 
-extern void mmu_emu_map_pmeg (int context, int vaddr);
-
 static inline void do_page_mapin(unsigned long phys, unsigned long virt,
 				 unsigned long type)
 {

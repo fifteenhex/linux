@@ -17,6 +17,8 @@
 #include <asm/sun3mmu.h>
 #include <asm/dvma.h>
 
+#include "sun3.h"
+
 
 static unsigned long ptelist[120];
 
@@ -32,6 +34,18 @@ static unsigned long dvma_page(unsigned long kaddr, unsigned long vaddr)
 	ptep = pfn_pte(virt_to_pfn((void *)kaddr), PAGE_KERNEL);
 	pte = pte_val(ptep);
 //	pr_info("dvma_remap: addr %lx -> %lx pte %08lx\n", kaddr, vaddr, pte);
+
+	/*
+	 * The DVMA window lives in kernel space above the PROM's own
+	 * mappings, and the boot PROM leaves most of its segments without
+	 * a PMEG.  sun3_put_pte() writes the page map of whatever PMEG the
+	 * segment map points at, so give the segment a kernel PMEG (which
+	 * mmu_emu_map_pmeg() installs in every context) first, exactly as
+	 * sun3_ioremap() does.
+	 */
+	if (sun3_get_segmap(vaddr & ~SUN3_PMEG_MASK) == SUN3_INVALID_PMEG)
+		mmu_emu_map_pmeg(sun3_get_context(), vaddr);
+
 	if(ptelist[(vaddr & 0xff000) >> PAGE_SHIFT] != pte) {
 		sun3_put_pte(vaddr, pte);
 		ptelist[(vaddr & 0xff000) >> PAGE_SHIFT] = pte;
