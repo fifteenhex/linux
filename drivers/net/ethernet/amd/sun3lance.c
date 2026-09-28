@@ -317,9 +317,22 @@ static int __init lance_probe( struct net_device *dev)
 	unsigned short tmp1, tmp2;
 
 #ifdef CONFIG_SUN3
+	char dummy;
+
 	ioaddr = (unsigned long)ioremap(LANCE_OBIO, PAGE_SIZE);
 	if (!ioaddr)
 		return 0;
+
+	/*
+	 * Touching an absent LANCE bus-errors on the Sun-3 and kills the
+	 * kernel; peek at the registers with the fault trapped first.
+	 */
+	if (!sun3_map_test(ioaddr, &dummy)) {
+		pr_info("sun3lance: no LANCE at obio %#x (bus error)\n",
+			LANCE_OBIO);
+		iounmap((void __iomem *)ioaddr);
+		return 0;
+	}
 #else
 	ioaddr = SUN3X_LANCE;
 #endif
