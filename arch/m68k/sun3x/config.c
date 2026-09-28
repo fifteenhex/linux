@@ -12,6 +12,7 @@
 #include <linux/seq_file.h>
 #include <linux/console.h>
 #include <linux/init.h>
+#include <linux/platform_device.h>
 
 #include <asm/machdep.h>
 #include <asm/irq.h>
@@ -21,6 +22,8 @@
 #include <asm/oplib.h>
 #include <asm/config.h>
 #include <asm/sun3x.h>
+#include <asm/machines.h>
+#include <asm/idprom.h>
 
 #include "time.h"
 #include "sun3x.h"
@@ -143,3 +146,28 @@ void __init config_sun3x(void)
 
 }
 
+#if IS_ENABLED(CONFIG_FB_SUN3)
+
+/*
+ * On-board bwtwo of the 3/80, a P4-bus device: the P4 register at obmem
+ * 0x50300000 (a read-only ID byte -- board type in the high nibble, 0 for
+ * bwtwo, resolution in the low nibble -- and a control byte with the
+ * VIDEO enable), with the 128 KiB of VRAM behind it at +0x2000, where
+ * SunOS's bwtwo driver maps it.
+ */
+static const struct resource sun3x_bwtwo_rsrc[] __initconst = {
+	DEFINE_RES_MEM_NAMED(SUN3X_VIDEO_P4ID, 4, "p4"),
+	DEFINE_RES_MEM_NAMED(SUN3X_VIDEO_P4ID + 0x2000, 0x20000, "vram"),
+};
+
+static int __init sun3x_platform_init(void)
+{
+	if (idprom->id_machtype == (SM_SUN3X | SM_3_80))
+		platform_device_register_simple("sun3-bwtwo", -1,
+			sun3x_bwtwo_rsrc, ARRAY_SIZE(sun3x_bwtwo_rsrc));
+	return 0;
+}
+
+arch_initcall(sun3x_platform_init);
+
+#endif
