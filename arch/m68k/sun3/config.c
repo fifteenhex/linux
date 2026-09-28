@@ -250,24 +250,47 @@ static const struct resource sun3_scsi_rsrc[] __initconst = {
 		.end   = 0x0014001f,
 	},
 };
+#endif
+
+#if IS_ENABLED(CONFIG_FB_SUN3)
+
+/*
+ * On-board bwtwo of the 3/50 and 3/60: 128 KiB of VRAM at obmem 0xff000000
+ * (1152x900x1, 144 bytes per line, 1 = black) and the resolution ID byte at
+ * obmem 0xff1c0000 (bit 7 set = 1152x900, clear = 1600x1280).  The display
+ * enable is SUN3_ENABLE_VIDEO in the system enable register; there is no
+ * control register.
+ */
+static const struct resource sun3_bwtwo_rsrc[] __initconst = {
+	DEFINE_RES_MEM_NAMED(0xff000000, 0x20000, "vram"),
+	DEFINE_RES_MEM_NAMED(0xff1c0000, 1, "id"),
+};
+
+#endif
 
 static int __init sun3_platform_init(void)
 {
 	switch (idprom->id_machtype) {
+#if IS_ENABLED(CONFIG_SUN3_SCSI)
 	case SM_SUN3 | SM_3_160:
 	case SM_SUN3 | SM_3_260:
 		platform_device_register_simple("sun3_scsi_vme", -1,
 			sun3_scsi_vme_rsrc, ARRAY_SIZE(sun3_scsi_vme_rsrc));
 		break;
+#endif
 	case SM_SUN3 | SM_3_50:
 	case SM_SUN3 | SM_3_60:
+#if IS_ENABLED(CONFIG_SUN3_SCSI)
 		platform_device_register_simple("sun3_scsi", -1,
 			sun3_scsi_rsrc, ARRAY_SIZE(sun3_scsi_rsrc));
+#endif
+#if IS_ENABLED(CONFIG_FB_SUN3)
+		platform_device_register_simple("sun3-bwtwo", -1,
+			sun3_bwtwo_rsrc, ARRAY_SIZE(sun3_bwtwo_rsrc));
+#endif
 		break;
 	}
 	return 0;
 }
 
 arch_initcall(sun3_platform_init);
-
-#endif

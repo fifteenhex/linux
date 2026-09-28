@@ -57,6 +57,9 @@
 /* Mask for page number within PTE. */
 #define SUN3_PAGE_PGNUM_MASK (0x0007FFFF)
 
+/* Bits within the system enable register. */
+#define SUN3_ENABLE_VIDEO	(0x08)	/* on-board bwtwo display enable */
+
 /* Bits within bus-error register. */
 #define SUN3_BUSERR_WATCHDOG	(0x01)
 #define SUN3_BUSERR_unused	(0x02)
@@ -80,6 +83,30 @@ static inline unsigned char sun3_get_buserr(void)
 	SET_SFC (sfc);
 
 	return c;
+}
+
+/* Read the system enable register. */
+static inline unsigned char sun3_get_enable(void)
+{
+	unsigned char sfc, c;
+
+	GET_SFC(sfc);
+	SET_SFC(FC_CONTROL);
+	GET_CONTROL_BYTE(AC_SENABLE, c);
+	SET_SFC(sfc);
+
+	return c;
+}
+
+/* Write the system enable register. */
+static inline void sun3_put_enable(unsigned char c)
+{
+	unsigned char dfc;
+
+	GET_DFC(dfc);
+	SET_DFC(FC_CONTROL);
+	SET_CONTROL_BYTE(AC_SENABLE, c);
+	SET_DFC(dfc);
 }
 
 /* Read segmap from hardware MMU. */
