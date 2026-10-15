@@ -21,6 +21,7 @@
 #include <linux/platform_device.h>
 #include <linux/pm_domain.h>
 #include <linux/pm_runtime.h>
+#include <linux/sched_clock.h>
 #include <linux/sh_timer.h>
 #include <linux/slab.h>
 #include <linux/spinlock.h>
@@ -243,6 +244,17 @@ static u64 sh_tmu_clocksource_read(struct clocksource *cs)
 	return sh_tmu_read(ch, TCNT) ^ U32_MAX;
 }
 
+/*
+ * The channel that drives sched_clock(), if any.  Only the first channel
+ * registered as a clocksource is used.
+ */
+static struct sh_tmu_channel *sh_tmu_sched_clock_ch;
+
+static u64 notrace sh_tmu_read_sched_clock(void)
+{
+	return sh_tmu_read(sh_tmu_sched_clock_ch, TCNT) ^ U32_MAX;
+}
+
 static int sh_tmu_clocksource_enable(struct clocksource *cs)
 {
 	struct sh_tmu_channel *ch = cs_to_sh_tmu(cs);
@@ -314,6 +326,31 @@ static int sh_tmu_register_clocksource(struct sh_tmu_channel *ch,
 		 ch->index);
 
 	clocksource_register_hz(cs, ch->tmu->rate);
+
+	/*
+	 * Drive sched_clock() from the same counter.  Without this the
+	 * generic implementation counts jiffies, so every timestamp the
+	 * kernel takes, printk and ftrace included, is quantised to a tick
+	 * (4 ms at HZ=250).  sched_clock() is read whatever clocksource
+	 * timekeeping ends up selecting, and before it selects anything, so
+	 * take a reference on the channel to keep the counter running.
+	 *
+	 * Only on SuperH, where the TMU is the system timer and nothing
+	 * else offers sched_clock().  This driver also builds for the
+	 * Renesas ARM SoCs, whose device trees describe TMUs, and there the
+	 * architected timer already provides sched_clock(): registering
+	 * would be at best pointless, since sched_clock_register() only
+	 * declines a source slower than the current one and a TMU need not
+	 * be, and holding the channel would keep the timer's clock and power
+	 * domain on for nothing.
+	 */
+	if (IS_ENABLED(CONFIG_SUPERH) && !sh_tmu_sched_clock_ch &&
+	    !sh_tmu_enable(ch)) {
+		sh_tmu_sched_clock_ch = ch;
+		sched_clock_register(sh_tmu_read_sched_clock, 32,
+				     ch->tmu->rate);
+	}
+
 	return 0;
 }
 
