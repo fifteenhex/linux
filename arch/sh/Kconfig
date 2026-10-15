@@ -676,6 +676,7 @@ config BOOT_LINK_OFFSET
 	default "0x009e0000" if SH_TITAN
 	default "0x01800000" if SH_SDK7780
 	default "0x02000000" if SH_EDOSK7760
+	default "0x00c00000" if SH_LANDISK
 	default "0x00800000"
 	help
 	  This option allows you to set the link address offset of the zImage.
