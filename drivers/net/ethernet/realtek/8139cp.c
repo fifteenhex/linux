@@ -729,6 +729,29 @@ static void unwind_tx_frag_mapping(struct cp_private *cp, struct sk_buff *skb,
 	}
 }
 
+/*
+ * The C+ core will not transmit a very short fragment: hand it a one or
+ * two byte piece and the descriptor sits in the ring with DescOwn set
+ * for ever, so byte queue limits stop the queue waiting for a completion
+ * that never arrives and only the transmit watchdog gets things moving
+ * again, six seconds later.  Small TCP writes produce such tails all the
+ * time, which made bulk TCP on an SH7751R landisk crawl along at tens of
+ * bytes a second between watchdog resets.  Copying is cheap next to that
+ * and these skbs are rare.
+ */
+#define CP_MIN_FRAG_SIZE	4
+
+static bool cp_has_tiny_frag(const struct sk_buff *skb)
+{
+	int i;
+
+	for (i = 0; i < skb_shinfo(skb)->nr_frags; i++)
+		if (skb_frag_size(&skb_shinfo(skb)->frags[i]) < CP_MIN_FRAG_SIZE)
+			return true;
+
+	return false;
+}
+
 static netdev_tx_t cp_start_xmit (struct sk_buff *skb,
 					struct net_device *dev)
 {
@@ -738,6 +761,13 @@ static netdev_tx_t cp_start_xmit (struct sk_buff *skb,
 	unsigned long intr_flags;
 	__le32 opts2;
 	int mss = 0;
+
+	if (skb_shinfo(skb)->nr_frags && cp_has_tiny_frag(skb) &&
+	    skb_linearize(skb)) {
+		dev_kfree_skb_any(skb);
+		dev->stats.tx_dropped++;
+		return NETDEV_TX_OK;
+	}
 
 	spin_lock_irqsave(&cp->lock, intr_flags);
 
