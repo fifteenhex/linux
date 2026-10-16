@@ -15,6 +15,7 @@
 #include <linux/io.h>
 #include <linux/ioport.h>
 #include <linux/irq.h>
+#include <linux/limits.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
@@ -239,7 +240,7 @@ static u64 sh_tmu_clocksource_read(struct clocksource *cs)
 {
 	struct sh_tmu_channel *ch = cs_to_sh_tmu(cs);
 
-	return sh_tmu_read(ch, TCNT) ^ 0xffffffff;
+	return sh_tmu_read(ch, TCNT) ^ U32_MAX;
 }
 
 static int sh_tmu_clocksource_enable(struct clocksource *cs)
