@@ -299,6 +299,7 @@ config SH_EDOSK7760
 config SH_LANDISK
 	bool "LANDISK"
 	depends on CPU_SUBTYPE_SH7751R
+	select GPIOLIB_LEGACY
 	select HAVE_PCI
 	help
 	  I-O DATA DEVICE, INC. "LANDISK Series" support.
