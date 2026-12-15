@@ -246,7 +246,7 @@ static float64 subFloat64Sigs(float64 a, float64 b, flag zSign)
 		goto aBigger;
 	if (aSig < bSig)
 		goto bBigger;
-	return packFloat64(float_rounding_mode() == FPSCR_RM_ZERO, 0, 0);
+	return packFloat64(0, 0, 0);
       bExpBigger:
 	if (bExp == 0x7FF) {
 		return packFloat64(zSign ^ 1, 0x7FF, 0);
@@ -476,7 +476,7 @@ static float32 subFloat32Sigs(float32 a, float32 b, flag zSign)
 		goto aBigger;
 	if (aSig < bSig)
 		goto bBigger;
-	return packFloat32(float_rounding_mode() == FPSCR_RM_ZERO, 0, 0);
+	return packFloat32(0, 0, 0);
       bExpBigger:
 	if (bExp == 0xFF) {
 		return packFloat32(zSign ^ 1, 0xFF, 0);

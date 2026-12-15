@@ -23,7 +23,7 @@
 #define FPSCR_CAUSE_ERROR 	(1<<17)
 
 #define FPSCR_DBL_PRECISION	(1<<19)
-#define FPSCR_ROUNDING_MODE(x)	((x >> 20) & 3)
+#define FPSCR_ROUNDING_MODE(x)	((x) & 3)
 #define FPSCR_RM_NEAREST	(0)
 #define FPSCR_RM_ZERO		(1)
 
