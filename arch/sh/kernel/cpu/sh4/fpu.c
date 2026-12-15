@@ -358,13 +358,13 @@ static int ieee_fpe_handler(struct pt_regs *regs)
 
 		regs->pc = nextpc;
 		return 1;
-	} else if ((finsn & 0xf0bd) == 0xf0bd) {
+	} else if ((finsn & 0xf1ff) == 0xf0bd) {
 		/* fcnvds - double to single precision convert */
 		struct task_struct *tsk = current;
 		int m;
 		unsigned int hx;
 
-		m = (finsn >> 8) & 0x7;
+		m = (finsn >> 8) & 0xf;
 		hx = tsk->thread.xstate->hardfpu.fp_regs[m];
 
 		if ((tsk->thread.xstate->hardfpu.fpscr & FPSCR_CAUSE_ERROR)
