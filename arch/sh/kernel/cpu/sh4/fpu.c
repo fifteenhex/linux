@@ -414,7 +414,7 @@ BUILD_TRAP_HANDLER(fpu_error)
 		restore_fpu(tsk);
 		task_thread_info(tsk)->status |= TS_USEDFPU;
 		if ((((tsk->thread.xstate->hardfpu.fpscr & FPSCR_ENABLE_MASK) >> 7) &
-		     (fpu_exception_flags >> 2)) == 0) {
+		     (fpu_exception_flags >> 12)) == 0) {
 			return;
 		}
 	}
