@@ -847,7 +847,7 @@ float32 float32_mul(float32 a, float32 b)
 		normalizeFloat32Subnormal(bSig, &bExp, &bSig);
 	}
 	if ((bExp == 0xff && bSig == 0) || (aExp == 0xff && aSig == 0))
-		return roundAndPackFloat32(zSign, 0xff, 0);
+		return packFloat32(zSign, 0xff, 0);
 
 	zExp = aExp + bExp - 0x7F;
 	aSig = (aSig | 0x00800000) << 7;
@@ -887,7 +887,7 @@ float64 float64_mul(float64 a, float64 b)
 		normalizeFloat64Subnormal(bSig, &bExp, &bSig);
 	}
 	if ((aExp == 0x7ff && aSig == 0) || (bExp == 0x7ff && bSig == 0))
-		return roundAndPackFloat64(zSign, 0x7ff, 0);
+		return packFloat64(zSign, 0x7ff, 0);
 
 	zExp = aExp + bExp - 0x3FF;
 	aSig = (aSig | 0x0010000000000000LL) << 10;
