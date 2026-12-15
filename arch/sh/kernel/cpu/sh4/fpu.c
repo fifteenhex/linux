@@ -33,6 +33,8 @@ extern unsigned long long float64_sub(unsigned long long a,
 				      unsigned long long b);
 extern unsigned long int float32_sub(unsigned long int a, unsigned long int b);
 extern unsigned long int float64_to_float32(unsigned long long a);
+extern unsigned long long float64_sqrt(unsigned long long a);
+extern unsigned long int float32_sqrt(unsigned long int a);
 static unsigned int fpu_exception_flags;
 
 /*
@@ -376,6 +378,38 @@ static int ieee_fpe_handler(struct pt_regs *regs)
 			    | tsk->thread.xstate->hardfpu.fp_regs[m + 1];
 
 			tsk->thread.xstate->hardfpu.fpul = float64_to_float32(llx);
+		} else
+			return 0;
+
+		regs->pc = nextpc;
+		return 1;
+	} else if ((finsn & 0xf0ff) == 0xf06d) {
+		/* fsqrt */
+		struct task_struct *tsk = current;
+		int fpscr;
+		int n, prec;
+		unsigned int hx;
+
+		n = (finsn >> 8) & 0xf;
+		hx = tsk->thread.xstate->hardfpu.fp_regs[n];
+		fpscr = tsk->thread.xstate->hardfpu.fpscr;
+		prec = fpscr & FPSCR_DBL_PRECISION;
+
+		if ((fpscr & FPSCR_CAUSE_ERROR)
+		    && (prec && ((hx & 0x7fffffff) < 0x00100000))) {
+			long long llx;
+
+			/* FPU error because of denormal (doubles) */
+			llx = ((long long)hx << 32)
+			    | tsk->thread.xstate->hardfpu.fp_regs[n + 1];
+			llx = float64_sqrt(llx);
+			tsk->thread.xstate->hardfpu.fp_regs[n] = llx >> 32;
+			tsk->thread.xstate->hardfpu.fp_regs[n + 1] = llx & 0xffffffff;
+		} else if ((fpscr & FPSCR_CAUSE_ERROR)
+			   && (!prec && ((hx & 0x7fffffff) < 0x00800000))) {
+			/* FPU error because of denormal (floats) */
+			hx = float32_sqrt(hx);
+			tsk->thread.xstate->hardfpu.fp_regs[n] = hx;
 		} else
 			return 0;
 
