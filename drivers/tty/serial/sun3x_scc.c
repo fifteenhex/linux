@@ -116,6 +116,7 @@ static u8 zs_read_reg(u8 reg)
 
 static struct uart_port sun3x_scc_port;
 static bool sun3x_scc_irq_active;
+static bool sun3x_scc_rx_unpushed;	/* received while transmitting */
 static struct timer_list sun3x_scc_rx_timer;
 static bool sun3x_scc_rx_active;
 
@@ -185,7 +186,8 @@ static irqreturn_t sun3x_scc_interrupt(int irq, void *dev_id)
 		uart_port_unlock_irqrestore(port, flags);
 		return IRQ_NONE;
 	}
-	pushed = sun3x_scc_rx_chars(port);
+	pushed = sun3x_scc_rx_chars(port) || sun3x_scc_rx_unpushed;
+	sun3x_scc_rx_unpushed = false;
 	/* nothing else is enabled here; drop anything that asserts */
 	zs_write_reg(0, WR0_RESET_EXT);
 	zs_write_reg(0, WR0_RESET_IUS);
@@ -199,10 +201,20 @@ static irqreturn_t sun3x_scc_interrupt(int irq, void *dev_id)
 
 /* --- polled transmit --- */
 
-static inline void sun3x_scc_put_char(u8 ch)
+/*
+ * The transmitter is polled with the port lock held and interrupts off, and a
+ * character takes a millisecond to go out at 9600 baud: a line arriving while
+ * a shell echoes the last one would overrun the three-deep receiver.  So keep
+ * emptying it while waiting; whoever holds the lock next pushes the buffer.
+ */
+static void sun3x_scc_put_char(u8 ch)
 {
-	while (!(zs_read_status() & RR0_TX_EMPTY))
+	while (!(zs_read_status() & RR0_TX_EMPTY)) {
+		if (sun3x_scc_irq_active && (zs_read_status() & RR0_RX_AVAIL) &&
+		    sun3x_scc_rx_chars(&sun3x_scc_port))
+			sun3x_scc_rx_unpushed = true;
 		cpu_relax();
+	}
 	*ZSA_DATA = ch;
 }
 
@@ -215,6 +227,10 @@ static void sun3x_scc_start_tx(struct uart_port *port)
 	 * is essentially instantaneous under QEMU).
 	 */
 	uart_port_tx(port, ch, true, sun3x_scc_put_char(ch));
+	if (sun3x_scc_rx_unpushed) {
+		sun3x_scc_rx_unpushed = false;
+		tty_flip_buffer_push(&port->state->port);
+	}
 }
 
 static void sun3x_scc_stop_tx(struct uart_port *port)
