@@ -20,6 +20,14 @@
 #define SUN3X_FDC_FCR     0x6e000400
 #define SUN3X_FDC_FVR     0x6e000800
 
+/*
+ * The Z8530 the serial console is on.  A 3/80 has two: SUN3X_ZS1 carries
+ * the keyboard and mouse and SUN3X_ZS2 is ttya and ttyb, which is where the
+ * boot PROM puts the console.  The synthesised PROM of QEMU's -kernel boot
+ * has the console on SUN3X_ZS1: "sun3x_zs=1" on the command line selects it.
+ */
+extern unsigned long sun3x_zs_base;
+
 /* some NVRAM addresses */
 #define SUN3X_EEPROM_CONS	(SUN3X_EEPROM + 0x1f)
 #define SUN3X_EEPROM_PORTA	(SUN3X_EEPROM + 0x58)

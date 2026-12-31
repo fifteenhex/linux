@@ -12,6 +12,7 @@
 #include <linux/seq_file.h>
 #include <linux/console.h>
 #include <linux/init.h>
+#include <linux/string.h>
 #include <linux/platform_device.h>
 
 #include <asm/machdep.h>
@@ -37,7 +38,7 @@ void sun3_leds(unsigned char byte)
 }
 
 /*
- * Early console: channel A of the Z8530 (zs) at SUN3X_ZS1, driven directly
+ * Early console: channel A of the Z8530 (zs) at sun3x_zs_base, driven directly
  * through its registers.  In the it_shift==1 layout channel A's control
  * port is at +4 and its data port at +6; the register pointer auto-resets
  * to 0 after every access, so a plain read of the control port returns RR0.
@@ -45,8 +46,18 @@ void sun3_leds(unsigned char byte)
  * registers are reachable at their physical addresses once the MMU is on.
  * Used by earlyprintk, like mvme147_scc_write() on the MVME147.
  */
-#define SUN3X_ZSA_CTRL		((volatile u8 *)(SUN3X_ZS1 + 4))
-#define SUN3X_ZSA_DATA		((volatile u8 *)(SUN3X_ZS1 + 6))
+unsigned long sun3x_zs_base = SUN3X_ZS2;
+
+static int __init sun3x_zs_setup(char *arg)
+{
+	if (!strcmp(arg, "1"))
+		sun3x_zs_base = SUN3X_ZS1;
+	return 0;
+}
+early_param("sun3x_zs", sun3x_zs_setup);
+
+#define SUN3X_ZSA_CTRL		((volatile u8 *)(sun3x_zs_base + 4))
+#define SUN3X_ZSA_DATA		((volatile u8 *)(sun3x_zs_base + 6))
 
 #define ZS_RR0_TX_EMPTY		0x04
 #define ZS_WR3_RX_8BITS		0xc0

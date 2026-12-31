@@ -2,12 +2,12 @@
 /*
  * Sun 3/80 ("sun3x") Zilog Z8530 (zs) serial console + tty driver.
  *
- * The Sun-3x console is channel A of the Z8530 (ESCC) at SUN3X_ZS1
- * (0x62000000).  Prior to this driver the sun3x console tunnelled through
- * the resident boot PROM's putchar/getchar romvec stubs via hvc_sun3; this
- * driver instead talks to the zs directly, giving a real console=ttyS0 and
- * an interactive tty on the native hardware, matching how mvme147/mvme16x
- * drive their Z8530.
+ * The Sun-3x console is channel A of the Z8530 (ESCC) at sun3x_zs_base: the
+ * second one, SUN3X_ZS2 at 0x62002000, which is ttya.  Prior to this driver
+ * the sun3x console tunnelled through the resident boot PROM's putchar/getchar
+ * romvec stubs via hvc_sun3; this driver instead talks to the zs directly,
+ * giving a real console=ttyS0 and an interactive tty on the native hardware,
+ * matching how mvme147/mvme16x drive their Z8530.
  *
  * The zs interrupt is not wired to the CPU on the QEMU sun3x model (the
  * only autovectored source is the level-5 clock tick), so RX is serviced by
@@ -41,13 +41,13 @@
 #define SUN3X_SCC_NAME		"sun3x-scc"
 #define SUN3X_SCC_TTY_PREFIX	"ttyS"
 
-/* Console channel A of the zs at SUN3X_ZS1 (it_shift==1 ESCC layout):
+/* Console channel A of the zs at sun3x_zs_base (it_shift==1 ESCC layout):
  *   channel = (addr >> 2) & 1  (A == 1)
  *   reg     = (addr >> 1) & 1  (ctrl == 0, data == 1)
  * so ch-A control is at +4 and ch-A data at +6.
  */
-#define ZSA_CTRL		((volatile u8 *)(SUN3X_ZS1 + 4))
-#define ZSA_DATA		((volatile u8 *)(SUN3X_ZS1 + 6))
+#define ZSA_CTRL		((volatile u8 *)(sun3x_zs_base + 4))
+#define ZSA_DATA		((volatile u8 *)(sun3x_zs_base + 6))
 
 /* RR0 - status */
 #define RR0_RX_AVAIL		0x01
@@ -331,8 +331,8 @@ static void sun3x_scc_init_port(void)
 	port->flags	= UPF_BOOT_AUTOCONF;
 	port->fifosize	= 1;
 	port->line	= 0;
-	port->mapbase	= (resource_size_t)SUN3X_ZS1;
-	port->membase	= (void __iomem *)SUN3X_ZS1;
+	port->mapbase	= (resource_size_t)sun3x_zs_base;
+	port->membase	= (void __iomem *)sun3x_zs_base;
 	port->uartclk	= 4915200;	/* zs baud clock, informational */
 	spin_lock_init(&port->lock);
 }
