@@ -27,6 +27,7 @@
 #include <linux/console.h>
 #include <linux/delay.h>
 #include <linux/init.h>
+#include <linux/interrupt.h>
 #include <linux/io.h>
 #include <linux/module.h>
 #include <linux/platform_device.h>
@@ -48,6 +49,19 @@
  */
 #define ZSA_CTRL		((volatile u8 *)(sun3x_zs_base + 4))
 #define ZSA_DATA		((volatile u8 *)(sun3x_zs_base + 6))
+
+/* WR0 commands */
+#define WR0_RESET_EXT		0x10
+#define WR0_RESET_IUS		0x38
+
+/* WR1 - interrupt enables */
+#define WR1_RX_INT_ALL		0x10
+
+/* WR9 - master interrupt control: interrupts on, no vector (autovectored) */
+#define WR9_MIE_NV		0x0a
+
+/* RR3 - pending interrupts of both channels (channel A only) */
+#define RR3_PENDING		0x3f
 
 /* RR0 - status */
 #define RR0_RX_AVAIL		0x01
@@ -93,7 +107,15 @@ static inline u8 zs_read_status(void)
 	return *ZSA_CTRL;
 }
 
+static u8 zs_read_reg(u8 reg)
+{
+	*ZSA_CTRL = reg;
+	zs_recovery_delay();
+	return *ZSA_CTRL;
+}
+
 static struct uart_port sun3x_scc_port;
+static bool sun3x_scc_irq_active;
 static struct timer_list sun3x_scc_rx_timer;
 static bool sun3x_scc_rx_active;
 
@@ -111,13 +133,11 @@ static void sun3x_scc_hw_init(void)
 
 /* --- polled receive --- */
 
-static void sun3x_scc_rx_poll(struct timer_list *t)
+/* take what the receiver holds; the port lock is held */
+static int sun3x_scc_rx_chars(struct uart_port *port)
 {
-	struct uart_port *port = &sun3x_scc_port;
-	unsigned long flags;
 	int pushed = 0;
 
-	uart_port_lock_irqsave(port, &flags);
 	while (zs_read_status() & RR0_RX_AVAIL) {
 		u8 ch = *ZSA_DATA;
 
@@ -125,6 +145,24 @@ static void sun3x_scc_rx_poll(struct timer_list *t)
 		uart_insert_char(port, 0, 0, ch, TTY_NORMAL);
 		pushed = 1;
 	}
+	return pushed;
+}
+
+/*
+ * The receiver holds three characters and a 9600 baud line sends one every
+ * millisecond: polling at HZ cannot keep up with anything but a person
+ * typing, so the receive interrupt (level 6, shared by both Z8530s) is used
+ * when it can be had, and this poll only when it cannot (and on QEMU's
+ * -kernel boot, which has no interrupt for the Z8530).
+ */
+static void sun3x_scc_rx_poll(struct timer_list *t)
+{
+	struct uart_port *port = &sun3x_scc_port;
+	unsigned long flags;
+	int pushed;
+
+	uart_port_lock_irqsave(port, &flags);
+	pushed = sun3x_scc_rx_chars(port);
 	uart_port_unlock_irqrestore(port, flags);
 
 	if (pushed)
@@ -132,6 +170,31 @@ static void sun3x_scc_rx_poll(struct timer_list *t)
 
 	if (sun3x_scc_rx_active)
 		mod_timer(&sun3x_scc_rx_timer, jiffies + 1);
+}
+
+static irqreturn_t sun3x_scc_interrupt(int irq, void *dev_id)
+{
+	struct uart_port *port = dev_id;
+	unsigned long flags;
+	int pushed;
+	u8 rr3;
+
+	uart_port_lock_irqsave(port, &flags);
+	rr3 = zs_read_reg(3);
+	if (!(rr3 & RR3_PENDING)) {
+		uart_port_unlock_irqrestore(port, flags);
+		return IRQ_NONE;
+	}
+	pushed = sun3x_scc_rx_chars(port);
+	/* nothing else is enabled here; drop anything that asserts */
+	zs_write_reg(0, WR0_RESET_EXT);
+	zs_write_reg(0, WR0_RESET_IUS);
+	uart_port_unlock_irqrestore(port, flags);
+
+	if (pushed)
+		tty_flip_buffer_push(&port->state->port);
+
+	return IRQ_HANDLED;
 }
 
 /* --- polled transmit --- */
@@ -184,6 +247,16 @@ static int sun3x_scc_startup(struct uart_port *port)
 {
 	sun3x_scc_hw_init();
 
+	/* QEMU's -kernel boot (sun3x_zs=1) does not wire the interrupt */
+	if (sun3x_zs_base == SUN3X_ZS2 &&
+	    !request_irq(IRQ_AUTO_6, sun3x_scc_interrupt, IRQF_SHARED,
+			 SUN3X_SCC_NAME, port)) {
+		sun3x_scc_irq_active = true;
+		zs_write_reg(1, WR1_RX_INT_ALL);
+		zs_write_reg(9, WR9_MIE_NV);
+		return 0;
+	}
+
 	sun3x_scc_rx_active = true;
 	mod_timer(&sun3x_scc_rx_timer, jiffies + 1);
 
@@ -192,6 +265,11 @@ static int sun3x_scc_startup(struct uart_port *port)
 
 static void sun3x_scc_shutdown(struct uart_port *port)
 {
+	if (sun3x_scc_irq_active) {
+		zs_write_reg(1, 0);
+		free_irq(IRQ_AUTO_6, port);
+		sun3x_scc_irq_active = false;
+	}
 	sun3x_scc_rx_active = false;
 	timer_delete_sync(&sun3x_scc_rx_timer);
 }
