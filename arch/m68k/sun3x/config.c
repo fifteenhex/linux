@@ -15,6 +15,8 @@
 #include <linux/string.h>
 #include <linux/uaccess.h>
 #include <linux/platform_device.h>
+#include <linux/dma-mapping.h>
+#include <linux/ioport.h>
 
 #include <asm/machdep.h>
 #include <asm/irq.h>
@@ -197,11 +199,38 @@ static const struct resource sun3x_bwtwo_rsrc[] __initconst = {
 	DEFINE_RES_MEM_NAMED(SUN3X_VIDEO_VRAM, 0x20000, "vram"),
 };
 
+/*
+ * The on-board NCR 53C90 ESP and the gate array that does its DMA through the
+ * I/O mapper, which interrupts at level 2.  The driver finds the registers
+ * four bytes apart from SUN3X_ESP_BASE and the DMA engine's registers at
+ * SUN3X_ESP_DMA.
+ */
+static const struct resource sun3x_esp_rsrc[] __initconst = {
+	DEFINE_RES_MEM(SUN3X_ESP_BASE, 0x40),
+	DEFINE_RES_MEM(SUN3X_ESP_DMA, 0x10),
+	DEFINE_RES_IRQ(IRQ_AUTO_2),
+};
+
 static int __init sun3x_platform_init(void)
 {
-	if (idprom->id_machtype == (SM_SUN3X | SM_3_80))
-		platform_device_register_simple("sun3-bwtwo", -1,
-			sun3x_bwtwo_rsrc, ARRAY_SIZE(sun3x_bwtwo_rsrc));
+	struct platform_device *pdev;
+
+	if (idprom->id_machtype != (SM_SUN3X | SM_3_80))
+		return 0;
+
+	platform_device_register_simple("sun3-bwtwo", -1,
+		sun3x_bwtwo_rsrc, ARRAY_SIZE(sun3x_bwtwo_rsrc));
+
+	pdev = platform_device_alloc("sun3x_esp", -1);
+	if (!pdev)
+		return 0;
+	/* the DMA API wants a mask; the I/O mapper reaches all of memory */
+	pdev->dev.coherent_dma_mask = DMA_BIT_MASK(32);
+	pdev->dev.dma_mask = &pdev->dev.coherent_dma_mask;
+	if (platform_device_add_resources(pdev, sun3x_esp_rsrc,
+					  ARRAY_SIZE(sun3x_esp_rsrc)) ||
+	    platform_device_add(pdev))
+		platform_device_put(pdev);
 	return 0;
 }
 
