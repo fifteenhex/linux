@@ -54,6 +54,8 @@
 #define P4_ID_SIZE_640X480	0x05
 #define P4_CTRL			3
 #define P4_CTRL_VIDEO		0x20
+#define P4_CTRL_INT		0x04	/* interrupt flag, write 1 to clear */
+#define P4_CTRL_INT_ENA		0x02	/* interrupt enable */
 
 struct sun3fb_par {
 	void __iomem *p4;	/* Sun-3x P4 register, NULL on the Sun-3 */
@@ -95,11 +97,16 @@ static void sun3fb_set_video(struct fb_info *info, bool on)
 #endif
 	if (!par->p4)
 		return;
-	ctrl = readb(par->p4 + P4_CTRL);
+	/*
+	 * Write the whole control byte rather than modifying what the PROM
+	 * left: it leaves the vertical retrace interrupt enabled (level 4)
+	 * and nothing here has a handler for it, so the first retrace after
+	 * probe would raise an interrupt nobody can clear.  The unused bits
+	 * are to be written as zero; D2 is cleared by writing 1.
+	 */
+	ctrl = P4_CTRL_INT;
 	if (on)
 		ctrl |= P4_CTRL_VIDEO;
-	else
-		ctrl &= ~P4_CTRL_VIDEO;
 	writeb(ctrl, par->p4 + P4_CTRL);
 }
 
