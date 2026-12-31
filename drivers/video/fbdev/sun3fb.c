@@ -15,7 +15,7 @@
  * On the Sun 3/80 it is a P4-bus device: the P4 register at obmem 0x50300000
  * has a read-only ID byte (board type in the high nibble, 0 = bwtwo; screen
  * size in the low nibble) and a control byte (bit 0x20 = VIDEO enable), and
- * the VRAM is reached at +0x2000 from the register.
+ * the VRAM is at obmem 0x50400000.
  *
  * The devices are registered by arch/m68k/sun3/config.c and
  * arch/m68k/sun3x/config.c with named memory resources:

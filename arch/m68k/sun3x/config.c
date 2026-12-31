@@ -188,12 +188,13 @@ void __init config_sun3x(void)
  * On-board bwtwo of the 3/80, a P4-bus device: the P4 register at obmem
  * 0x50300000 (a read-only ID byte -- board type in the high nibble, 0 for
  * bwtwo, resolution in the low nibble -- and a control byte with the
- * VIDEO enable), with the 128 KiB of VRAM behind it at +0x2000, where
- * SunOS's bwtwo driver maps it.
+ * VIDEO enable), and the 128 KiB of VRAM at 0x50400000, which is where the
+ * P4 specification puts a monochrome card's video memory (0x400000 into its
+ * 16 MiB of device space) and where the boot PROM draws.
  */
 static const struct resource sun3x_bwtwo_rsrc[] __initconst = {
 	DEFINE_RES_MEM_NAMED(SUN3X_VIDEO_P4ID, 4, "p4"),
-	DEFINE_RES_MEM_NAMED(SUN3X_VIDEO_P4ID + 0x2000, 0x20000, "vram"),
+	DEFINE_RES_MEM_NAMED(SUN3X_VIDEO_VRAM, 0x20000, "vram"),
 };
 
 static int __init sun3x_platform_init(void)
