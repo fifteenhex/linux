@@ -13,6 +13,7 @@
 #include <linux/console.h>
 #include <linux/init.h>
 #include <linux/string.h>
+#include <linux/uaccess.h>
 #include <linux/platform_device.h>
 
 #include <asm/machdep.h>
@@ -114,6 +115,28 @@ void sun3x_scc_write(struct console *co, const char *str, unsigned int count)
 	local_irq_restore(flags);
 }
 
+/*
+ * The boot PROM leaves the vertical retrace interrupt of the P4 frame buffer
+ * enabled (D1 of the P4 control byte, level 4), which nothing in the kernel
+ * handles before the frame buffer driver probes: the CPU would take it again
+ * and again as soon as interrupts are on.  Keep the video as the PROM left it
+ * and switch the interrupt off and clear it (write 1 to D2).  There may be
+ * no card, which times out on the bus.
+ */
+#define SUN3X_P4_CTRL		(SUN3X_VIDEO_P4ID + 3)
+#define SUN3X_P4_CTRL_VIDEO	0x20
+#define SUN3X_P4_CTRL_INT	0x04
+
+static void __init sun3x_p4_quiet(void)
+{
+	u8 ctrl;
+
+	if (copy_from_kernel_nofault(&ctrl, (void *)SUN3X_P4_CTRL, 1))
+		return;
+	ctrl = (ctrl & SUN3X_P4_CTRL_VIDEO) | SUN3X_P4_CTRL_INT;
+	copy_to_kernel_nofault((void *)SUN3X_P4_CTRL, &ctrl, 1);
+}
+
 static void sun3x_get_hardware_list(struct seq_file *m)
 {
 	seq_printf(m, "PROM Revision:\t%s\n", romvec->pv_monid);
@@ -137,6 +160,8 @@ void __init config_sun3x(void)
 	mach_get_hardware_list = sun3x_get_hardware_list;
 
 	sun3_intreg = (unsigned char *)SUN3X_INTREG;
+
+	sun3x_p4_quiet();
 
 	/* only the serial console is known to work anyway... */
 #if 0
