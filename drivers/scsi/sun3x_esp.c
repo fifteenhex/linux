@@ -18,6 +18,7 @@
 #include <asm/sun3x.h>
 #include <asm/dma.h>
 #include <asm/dvma.h>
+#include <asm/page.h>
 
 /* DMA controller reg offsets */
 #define DMA_CSR		0x00UL	/* rw  DMA control/status register    0x00   */
@@ -125,12 +126,32 @@ static void sun3x_esp_dma_invalidate(struct esp *esp)
 	dma_write32(val, DMA_CSR);
 }
 
+/*
+ * The ESP's gate array does DMA through the I/O mapper: what it is given is
+ * a 24-bit DVMA address, not the physical address the DMA API hands out
+ * here, so each transfer is mapped into DVMA space and the previous one
+ * (which has finished by the time another is started) is released.
+ */
+static unsigned long sun3x_esp_baddr;
+
+static void sun3x_esp_unmap(void)
+{
+	if (sun3x_esp_baddr) {
+		dvma_unmap((void *)sun3x_esp_baddr);
+		sun3x_esp_baddr = 0;
+	}
+}
+
 static void sun3x_esp_send_dma_cmd(struct esp *esp, u32 addr, u32 esp_count,
 				  u32 dma_count, int write, u8 cmd)
 {
 	u32 csr;
 
 	BUG_ON(!(cmd & ESP_CMD_DMA));
+
+	sun3x_esp_unmap();
+	sun3x_esp_baddr = dvma_map((unsigned long)phys_to_virt(addr), dma_count);
+	addr = sun3x_esp_baddr;
 
 	sun3x_esp_write8(esp, (esp_count >> 0) & 0xff, ESP_TCLOW);
 	sun3x_esp_write8(esp, (esp_count >> 8) & 0xff, ESP_TCMED);
@@ -250,6 +271,7 @@ static void esp_sun3x_remove(struct platform_device *dev)
 	u32 val;
 
 	scsi_esp_unregister(esp);
+	sun3x_esp_unmap();
 
 	/* Disable interrupts.  */
 	val = dma_read32(DMA_CSR);
